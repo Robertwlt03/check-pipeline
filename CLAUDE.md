@@ -14,6 +14,7 @@
 - Install for work: `pip install -e .`
 - Everything, as CI runs it: `check-pipeline` (in the root)
 - One step or group: `check-pipeline tests`, `check-pipeline samples`, `check-pipeline code`
+- Next version from the commits, only when the owner decides on a release: `check-pipeline version`
 
 ## Hard rules
 
@@ -27,6 +28,7 @@
 
 - Settings, files, tools, index: `src/check_pipeline/project.py`
 - Steps, commands, custom checks: `src/check_pipeline/pipeline.py`; report: `report.py`
+- The version command (not a step): `src/check_pipeline/version.py`
 - The checks: `src/check_pipeline/checks/`, one module per check
 - Planted mistakes: `Tests/samples/`; unit tests of the core: `Tests/test_check_pipeline.py`
 - README pictures: `docs/pictures/` → `assets/pictures/` (markdown-graphics)

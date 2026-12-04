@@ -21,7 +21,7 @@ exclude = ["Tests/samples/**"]
 head = "Start:"
 
 [language]
-terms = ["macos", "swiftui", "unittest"]
+terms = ["changelog", "macos", "swiftui", "unittest"]
 
 [samples]
 folder = "Tests/samples"
