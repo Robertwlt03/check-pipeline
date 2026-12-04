@@ -5,8 +5,11 @@ Needs:  Python 3.13 or newer; the built-in checks are tested mostly by the sampl
 """
 
 import io
+import json
 import os
+import plistlib
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,7 +17,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from check_pipeline import pipeline, project
+from check_pipeline import pipeline, project, version
 from check_pipeline.__main__ import main
 from check_pipeline.checks.secrets import SECRETS
 from check_pipeline.project import SettingsProblem, load, matches
@@ -162,6 +165,62 @@ class CommandLineTests(ProjectFolder):
     def test_places_count_from_the_root(self) -> None:
         load()
         self.assertEqual(project.place(self.root / "a" / "b.py", 3), "a/b.py:3")
+
+
+class VersionTests(ProjectFolder):
+    def commit(self, message: str) -> None:
+        subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.com",
+                        "commit", "--quiet", "--allow-empty", "-m", message], check=True)
+
+    def test_kinds_raise_their_number(self) -> None:
+        self.assertEqual(version.changes(["docs: words", "refactor: tidy"]), [])
+        found = version.changes(["fix: a", "feat(ui): b", "docs: c"])
+        self.assertEqual(found, [("Added", "b"), ("Fixed", "a")])
+        self.assertEqual(version.changes(["refactor!: c"])[0], ("Changed", "c"))
+        self.assertEqual(version.changes(["fix: d\n\nBREAKING CHANGE: e"])[0][0], "Changed")
+        self.assertEqual(version.raised((1, 2, 3), 0), (2, 0, 0))
+        self.assertEqual(version.raised((1, 2, 3), 1), (1, 3, 0))
+        self.assertEqual(version.raised((1, 2, 3), 2), (1, 2, 4))
+
+    def test_writes_every_version_file_from_the_last_release(self) -> None:
+        subprocess.run(["git", "init", "--quiet"], check=True)
+        self.commit("feat: first")
+        subprocess.run(["git", "tag", "v0.1.0"], check=True)
+        # A version line of another table, or of a nested object, comes first and stays.
+        self.write("pyproject.toml",
+                   '[tool.x]\nversion = "9"\n[project]\nversion = "0.1.0"  # stays\n')
+        self.write("package.json",
+                   '{\n  "engines": {\n    "version": "9"\n  },\n  "version": "0.1.0"\n}\n')
+        (self.root / "Info.plist").write_bytes(plistlib.dumps(
+            {"CFBundleShortVersionString": "0.1.0", "CFBundleVersion": "7"}))
+        self.commit("docs: words")
+        self.assertEqual(self.run_quietly("version", "--write"), 0)
+        self.assertIn('version = "0.1.0"', (self.root / "pyproject.toml").read_text())
+        self.commit("fix: a fix")
+        self.commit("feat: a feature")
+        self.assertEqual(self.run_quietly("version", "--write"), 0)
+        settings = (self.root / "pyproject.toml").read_text()
+        self.assertIn('version = "9"\n[project]\nversion = "0.2.0"  # stays', settings)
+        package = json.loads((self.root / "package.json").read_text())
+        self.assertEqual((package["engines"]["version"], package["version"]), ("9", "0.2.0"))
+        info = plistlib.loads((self.root / "Info.plist").read_bytes())
+        self.assertEqual(info["CFBundleShortVersionString"], "0.2.0")
+        self.assertEqual(info["CFBundleVersion"], "8")
+
+    def test_writes_nothing_without_asking(self) -> None:
+        subprocess.run(["git", "init", "--quiet"], check=True)
+        self.write("pyproject.toml", '[project]\nversion = "0.0.0"\n')
+        self.commit("feat: first")
+        self.assertEqual(self.run_quietly("version"), 0)
+        self.assertIn('version = "0.0.0"', (self.root / "pyproject.toml").read_text())
+
+    def test_an_empty_version_file_stays_as_it_is(self) -> None:
+        self.write("package.json", "")
+        self.write("Info.plist", "not a list of properties")
+        self.assertEqual(version.write_version(self.root, "1.0.0"), [])
+
+    def test_outside_a_repository_it_stops(self) -> None:
+        self.assertEqual(self.run_quietly("version"), 2)
 
 
 class SecretTests(unittest.TestCase):

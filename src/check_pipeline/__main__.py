@@ -1,7 +1,8 @@
 """The command line: check-pipeline runs a project's checks, one step after another.
 
 Start:  check-pipeline (every step of check-pipeline.toml), check-pipeline <step or group> …,
-        or python3 -m check_pipeline …; in the project's root
+        check-pipeline version (see version.py), or python3 -m check_pipeline …; in the
+        project's root
 Needs:  Python 3.13 or newer, and what each chosen step needs (see its module)
 It ends with status 1 as soon as one finding is left, so it guards every pull request; on GitHub
 each finding also becomes an annotation beside its line (see report.py).
@@ -12,7 +13,7 @@ import time
 
 import console_look as console
 
-from check_pipeline import project, report
+from check_pipeline import project, report, version
 from check_pipeline.pipeline import Step, chosen_steps, findings_of
 from check_pipeline.project import Codebase, SettingsProblem
 
@@ -40,6 +41,8 @@ def run_steps(codebase: Codebase, steps: list[Step]) -> list[tuple[str, int]]:
 
 def main(arguments: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if arguments is None else arguments
+    if arguments[:1] == ["version"]:
+        return version.main(arguments[1:])
     try:
         codebase = project.load()
         steps = chosen_steps(codebase, arguments)

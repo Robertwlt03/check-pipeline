@@ -100,6 +100,21 @@ steps. Groups split the work into jobs; the commits step needs the history:
 - run: check-pipeline code
 ```
 
+### Releasing a version
+
+You decide when a release is due; until then, commits never change the version. When it is, run:
+
+```bash
+check-pipeline version
+```
+
+It reads the commits since the last tag `v…` and raises one number for all of them: a `fix` the last one
+(1.0.0 → 1.0.1), a `feat` the middle one (→ 1.1.0), and a breaking change, marked with `!` after the kind or with
+`BREAKING CHANGE` in the message, the first one (→ 2.0.0). Other kinds, such as `docs` or `refactor`, raise nothing. It
+lists the changes under the changelog's headings and, once you agree, writes the number into each version file the
+project has: `pyproject.toml`, `package.json` and a macOS app's `Info.plist`, whose build number goes up by one too.
+`--write` writes without asking. Then add the changes to `CHANGELOG.md`, commit, and tag the release `v` and the number.
+
 ## <img src="assets/icons/how.svg" height="33" align="absmiddle" alt="">How it works
 
 ### The built-in steps
